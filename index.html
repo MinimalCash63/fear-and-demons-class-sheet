@@ -98,6 +98,7 @@ body { font-family: "Segoe UI", Arial, Helvetica, sans-serif; color: #e9e6f5; }
   font: 12px/1.4 Consolas, monospace; color: #b8b2cc; white-space: pre-wrap; }
 #foot { width: 1280px; padding: 0 20px 24px; font-size: 13px; color: #7f7994; }
 #foot a { color: #b9b3ee; cursor: pointer; text-decoration: underline; }
+#uses { color: #ffd76a; }
 
 #root [contenteditable] { outline: none; border-radius: 4px; cursor: text; min-width: 30px; }
 #root [contenteditable]:hover { box-shadow: 0 0 0 1px rgba(185,179,238,.5); }
@@ -141,7 +142,7 @@ body { font-family: "Segoe UI", Arial, Helvetica, sans-serif; color: #e9e6f5; }
 <div id="help">Click any text on the sheet and type. Empty boxes are left out of the picture. Hover a move for its buttons. The SKILLS line fills in by itself from your moves. Your work is kept in this browser until you press Start over.</div>
 <div id="msg"></div>
 <div id="root" class="fd"></div>
-<div id="foot">Fan-made template, not an official game file. Nothing you type or add leaves your computer. Font: Fondamento by Astigmatic, SIL Open Font License 1.1 (<a id="lic-link">show licence</a>).</div>
+<div id="foot"><span id="uses"></span>Fan-made template, not an official game file. Nothing you type or add leaves your computer. Font: Fondamento by Astigmatic, SIL Open Font License 1.1 (<a id="lic-link">show licence</a>).</div>
 <pre id="licence"></pre>
 <input type="file" id="f-img" accept="image/*" hidden>
 <input type="file" id="f-json" accept=".json,application/json" hidden>
@@ -543,6 +544,36 @@ function loadPortrait(file) {
   r.readAsDataURL(file);
 }
 
+// Use counter. Runs only on the public link, never from a downloaded copy of this file.
+// It asks a counting service for two numbers and sends nothing that was typed or added.
+const COUNT = { host: "minimalcash63.github.io", api: "https://abacus.jasoncameron.dev", ns: "minimalcash63-fd-class-sheet" };
+const counts = { opened: null, pictures: null };
+async function countUse(key, add) {
+  if (location.hostname !== COUNT.host) return;
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 6000);
+    const r = await fetch(COUNT.api + "/" + (add ? "hit" : "get") + "/" + COUNT.ns + "/" + key, { signal: ctl.signal, cache: "no-store" });
+    clearTimeout(timer);
+    if (r.ok) { const j = await r.json(); if (j && typeof j.value === "number") counts[key] = j.value; }
+    else if (!add && r.status === 404) counts[key] = 0;
+  } catch (e) {}
+  showUses();
+}
+function showUses() {
+  const f = n => n.toLocaleString("en-US");
+  const bits = [];
+  if (counts.opened != null) bits.push("Opened " + f(counts.opened) + (counts.opened === 1 ? " time" : " times"));
+  if (counts.pictures != null) bits.push(f(counts.pictures) + (counts.pictures === 1 ? " picture saved" : " pictures saved"));
+  $("uses").textContent = bits.length ? bits.join(" \u00B7 ") + ". " : "";
+}
+function startCount() {
+  let first = true;
+  try { first = !sessionStorage.getItem("fd-counted"); sessionStorage.setItem("fd-counted", "1"); } catch (e) {}
+  countUse("opened", first);
+  countUse("pictures", false);
+}
+
 function init() {
   const sel = $("rarity");
   RARITIES.forEach(r => { const o = document.createElement("option"); o.value = r.id; o.textContent = r.label; sel.appendChild(o); });
@@ -554,7 +585,7 @@ function init() {
   $("b-png").addEventListener("click", async () => {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     say("Making the picture...");
-    try { const p = await makePicture(); download(p.blob, fileName(".png")); say("Picture saved to your downloads as " + fileName(".png") + "."); }
+    try { const p = await makePicture(); download(p.blob, fileName(".png")); say("Picture saved to your downloads as " + fileName(".png") + "."); countUse("pictures", true); }
     catch (e) { say("This browser could not make the picture. Take a screenshot of the sheet instead, or open this file in Chrome or Edge."); }
   });
   $("b-save").addEventListener("click", () => {
@@ -576,6 +607,7 @@ function init() {
     if (!p.textContent) p.textContent = $("font-licence").textContent.trim();
     p.style.display = p.style.display === "block" ? "none" : "block";
   });
+  startCount();
 }
 init();
 </script>

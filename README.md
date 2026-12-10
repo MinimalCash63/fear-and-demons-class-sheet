@@ -8,4 +8,6 @@ Click any text and type, then hit "Save as picture" when you're done. Click the 
 
 You can also download `index.html` and open it offline.
 
+The page keeps a simple count of how many times it's been opened and how many pictures got saved (through a free counter service). That's the only thing it sends, none of what you type. A downloaded copy doesn't count anything.
+
 Font is Fondamento by Astigmatic (SIL Open Font License, see `OFL.txt`).
